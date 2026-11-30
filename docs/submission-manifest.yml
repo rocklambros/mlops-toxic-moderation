@@ -207,11 +207,12 @@ deliverables:
     verified_logged_out: true
     verified_on: 2026-08-10
     availability_window: >-
-      Continuously live since 2026-08-02, and reachable from the public internet since
+      Continuously live from 2026-08-02, and reachable from the public internet from
       2026-08-10, when infra/terraform/demo.auto.tfvars opened the three graded listeners to
-      0.0.0.0/0. No scheduled close: the operator deletes that file and re-applies after
-      grading. tests/unit/test_demo_window.py goes red on 2026-09-15 as a backstop so an
-      open-ended exposure cannot become a permanent one by being forgotten.
+      0.0.0.0/0. Retired on 2026-11-30, after course grades were posted: the stack was
+      destroyed and its Elastic IPs released. The url fields above are the record of what was
+      graded and verified on verified_on, not addresses that answer today.
+    retired_on: 2026-11-30
     transport: >-
       Cleartext HTTP by decision, with the residual risk written down in
       docs/tls-decision.md, which was re-opened on 2026-08-10 because an open-ended window
@@ -251,52 +252,63 @@ deliverables:
 post_demo_controls:
 
   demo_cidrs_closed:
-    satisfied: false
-    status: open by decision
+    satisfied: true
+    status: closed by teardown
     owner: Rock Lambros
-    blocked_by: >-
-      The demo window is deliberately open with no scheduled close, so a grader can reach
-      the live stack at any hour. infra/terraform/demo.auto.tfvars opens 8000, 8501 and 8502
-      to 0.0.0.0/0. Closing it before grading would defeat the deliverable it exists for.
-    due: 2026-09-15
-    due_rationale: >-
-      Not a plan to close on that date -- the operator closes it on request after grading.
-      It is the same backstop tests/unit/test_demo_window.py uses, so both go red together
-      and neither can quietly cover for the other.
+    verified_on: 2026-11-30
+    evidence: >-
+      terraform destroy on 2026-11-30 removed all three instances, every security group and
+      the three Elastic IPs (126 resources). A sweep afterwards with ec2 describe-instances,
+      describe-addresses and describe-security-groups in the member account returned no
+      instance, no address and no toxic-mod security group. infra/terraform/demo.auto.tfvars
+      is deleted in the same change.
+    note: >-
+      Closed later than the 2026-09-15 backstop. The listeners stayed open from 2026-08-10
+      until 2026-11-30 because grading had not finished, and tests/unit/test_demo_window.py
+      was red for that period on purpose. Closure came from destroying the stack rather than
+      from scripts/close_demo.sh, so nothing was left listening to probe.
     how_to_verify: >-
       aws ec2 describe-security-groups --filters Name=group-name,Values=toxic-mod-frontend
-      --query "SecurityGroups[].IpPermissions[].IpRanges[?CidrIp=='0.0.0.0/0']" -- expect empty
-    how_to_close: bash scripts/close_demo.sh
-    risk_while_open: docs/tls-decision.md, re-opened and re-accepted on 2026-08-10
+      -- expect no security group at all
+    how_to_close: bash scripts/close_demo.sh, superseded here by terraform destroy
 
   reviewer_shared_secret_rotated:
-    satisfied: false
-    status: pending the window closing
+    satisfied: true
+    status: superseded by deletion
     owner: Rock Lambros
-    due: 2026-09-15
+    verified_on: 2026-11-30
+    evidence: >-
+      Not rotated. Deleted. terraform destroy on 2026-11-30 scheduled
+      toxic-mod/reviewer-shared-secret for deletion with a 7-day recovery window, and every
+      consumer of it (the reviewer console and its instance) was destroyed in the same run.
+      A credential with no surviving consumer and no surviving secret cannot be replayed
+      against anything, which is what rotation exists to achieve.
     note: >-
-      The reviewer secret never crossed a cleartext listener: port 8503 has no ingress rule
-      on any security group, verified live on 2026-08-10, and that structural control is
-      what docs/tls-decision.md's acceptance actually rests on. It is rotated anyway,
-      because rotating only the secret you are certain leaked is how you find out you were
-      wrong about which one leaked.
+      The reviewer secret never crossed a cleartext listener: port 8503 had no ingress rule
+      on any security group, verified live on 2026-08-10.
     how_to_verify: >-
-      aws secretsmanager describe-secret --secret-id toxic-mod/reviewer-shared-secret
-      --query LastChangedDate -- expect a timestamp after the window closed
-    how_to_close: bash scripts/close_demo.sh
+      aws secretsmanager list-secrets --include-planned-deletion
+      --query "SecretList[?Name=='toxic-mod/reviewer-shared-secret'].DeletedDate"
+      -- expect a date, or no entry once the account is closed
+    how_to_close: terraform destroy
 
   demo_api_key_rotated:
-    satisfied: false
-    status: pending the window closing
+    satisfied: true
+    status: superseded by deletion
     owner: Rock Lambros
-    due: 2026-09-15
+    verified_on: 2026-11-30
+    evidence: >-
+      Not rotated. Deleted. terraform destroy on 2026-11-30 scheduled toxic-mod/demo-api-key
+      for deletion with a 7-day recovery window and destroyed the only service that accepted
+      it. The key handed out for grading now opens nothing.
     note: >-
-      This one did cross a cleartext listener, every time /predict was called during the
-      demo window. It is the reason the pair is rotated together.
+      This key did cross a cleartext listener, every time /predict was called during the
+      demo window, which is why it was on this list.
     how_to_verify: >-
-      aws secretsmanager describe-secret --secret-id toxic-mod/demo-api-key
-      --query LastChangedDate -- expect a timestamp after the window closed
-    how_to_close: bash scripts/close_demo.sh
+      aws secretsmanager list-secrets --include-planned-deletion
+      --query "SecretList[?Name=='toxic-mod/demo-api-key'].DeletedDate"
+      -- expect a date, or no entry once the account is closed
+    how_to_close: terraform destroy
 
   rate_limit_active:
     satisfied: true

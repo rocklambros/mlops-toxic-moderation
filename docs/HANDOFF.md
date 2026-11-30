@@ -3,59 +3,63 @@
 Where the project stands, and exactly what to do next. Update this file whenever the stage
 changes or a machine changes.
 
-- Last updated: 2026-08-10
+- Last updated: 2026-11-30
 - Owner: Rock Lambros
-- Primary execution machine: Jetson (aarch64 build box)
+- Primary execution machine: Jetson (aarch64 build box). The 2026-11-30 teardown ran from the Mac
 - Branch: `main`
 
 ## Current stage
 
-**Phase 5 complete, submission ready. The system is deployed, live, and reachable from the
-public internet.**
+**Retired. The AWS stack was destroyed on 2026-11-30, after course grades were posted.**
 
-Three EC2 instances and one RDS instance are running in the dedicated member account, rolled
-by the SHA-pinned deploy workflow and gated on three live `/health` checks. The database
-holds 2033 predictions and 650 reviewed items. The four submission deliverables are verified
-from a logged-out browser and recorded in `docs/submission-manifest.yml`.
+What happened, in order:
 
-| Where | What | Port |
-|---|---|---|
-| EC2 #1 `t4g.medium` | FastAPI backend, `/predict` and `/health` | 8000 |
-| EC2 #2 `t4g.small` | Streamlit user interface | 8501 |
-| EC2 #2, operator only | Reviewer console, no ingress rule on any security group | 8503 |
-| EC2 #3 `t4g.medium` | Monitoring dashboard | 8502 |
-| RDS `db.t4g.micro` | PostgreSQL `toxic-mod-pg` | 5432 |
+1. `.github/workflows/deploy.yml` was disabled in GitHub (`gh workflow disable deploy.yml`),
+   because its OIDC role was about to be destroyed and every push to `main` would fail.
+2. `terraform plan -destroy` reported 126 resources. `terraform apply` of that saved plan
+   destroyed all of them except two, which the Sandbox OU service control policy refused:
+   the GuardDuty detector and the `toxic-mod-trail` CloudTrail trail. That refusal is the
+   guardrail working. The SCP denies anyone inside the member account blinding its own audit
+   trail, and loosening it to finish a teardown would defeat it. Both go with the account.
+3. A sweep afterwards found no instance, volume, Elastic IP, RDS instance, load balancer,
+   ECR repository or log group. The five secrets are in their 7-day deletion window.
+4. The member account is being closed from the management account. A closed account can be
+   reopened for 90 days, after which AWS deletes it and everything left in it.
 
-The public addresses are deliberately not written here. `README.md` refers to them as
-`<eip-1..3>` so a public repository does not advertise three cleartext listeners, and they
-resolve from SSM:
+Left in the account until closure, all of it small:
 
-```bash
-for p in backend frontend monitoring; do
-  aws ssm get-parameter --name "/toxic/endpoints/$p" --query Parameter.Value --output text
-done
-```
+| What | Why it survived |
+|---|---|
+| `rockcyber-mlops-toxic-tfstate-<ACCOUNT_ID>` | Terraform state bucket, created by `bootstrap.sh`, not by Terraform |
+| `toxic-mod-cloudtrail-<ACCOUNT_ID>` | The v1 trail bucket, no longer managed |
+| `toxic-mod-cloudtrail-v2-<ACCOUNT_ID>`, `toxic-mod-trail`, GuardDuty | SCP-protected, see step 2 |
+| RDS snapshot `toxic-mod-final-20260731212718` plus 9 automated snapshots | The final snapshot is the only copy of the graded data; it is what makes the 90-day reopen worth anything |
 
-**Availability.** Live continuously since 2026-08-02, and reachable from the internet since
-2026-08-10, when `infra/terraform/demo.auto.tfvars` opened the three public listeners to
-`0.0.0.0/0`. The service runs continuously and there is no scheduled close.
+**A defect found during teardown.** `make aws-destroy` lists `db-dump` as a prerequisite, and
+`db_dump.sh` writes the dump to the deploy bucket, which is `force_destroy = true`. The
+destroy therefore deletes the dump it just took. On this path the RDS final snapshot is the
+real backup and the dump is ceremony. It was skipped for this teardown. If the stack is
+rebuilt, write the dump to the state bucket or drop the prerequisite from `aws-destroy`.
 
-`docs/tls-decision.md` records what that open-ended cleartext exposure costs and why it is
-accepted. When the project is eventually retired, `docs/post-demo-closure.md` is the
-procedure and `make close-demo` runs it: it closes the listeners, rotates the reviewer secret
-and the demo API key, and probes to prove the ports stopped answering. That is an operator
-action taken deliberately, not something scheduled.
+The addresses the README published went back to the AWS pool. The README keeps them as text
+and no longer links to them, because AWS can hand them to someone else.
 
-## Resume
+## Rebuild
 
-```bash
-export AWS_PROFILE=rc-mlops AWS_REGION=us-west-2
-aws sso login --profile rc-mlops --use-device-code   # PKCE cannot work headless
-make aws-up && make deploy-verify && make submission-check
-```
+Everything needed is outside AWS: the code and Terraform here, the model in the W&B registry
+(digests in `MODEL_CARD.md`), and the Jigsaw corpus via `make fetch-data`. A rebuild is a new
+member account:
 
-`make aws-up` is idempotent: it starts anything stopped, applies the schema, and refuses to
-report success until all three health endpoints answer.
+1. `infra/aws/bootstrap.sh` from the management account. It creates the account, the
+   permission sets and the state bucket. AWS may refuse to reuse the closed account's root
+   email; plan on a new address.
+2. `aws configure sso --profile rc-mlops`, choosing the new account and `MlopsToxicAdmin`.
+3. `terraform init` with the new state bucket, then `terraform apply`.
+4. Seed the S3 model mirror from W&B, update the OIDC role ARN in the repository settings,
+   re-enable the deploy workflow, and push.
+
+What a rebuild cannot recover is the graded traffic: the prediction log, the review labels,
+and the drift history. `make seed-demo` produces a comparable dataset, not the same one.
 
 ## What is not finished
 
@@ -153,9 +157,9 @@ Three properties make this project machine-portable, so moving costs one `aws co
 
 | Artifact | Path | State |
 |---|---|---|
-| Live AWS account and stack | three EC2, one RDS, `us-west-2` | Running, internet-reachable |
-| Terraform | `infra/terraform/` | Applied, no drift |
-| Deploy workflow | `.github/workflows/deploy.yml` | Green; first successful run 2026-08-10 |
+| AWS stack | three EC2, one RDS, `us-west-2` | Destroyed 2026-11-30; member account being closed |
+| Terraform | `infra/terraform/` | Destroyed; 14 state entries remain for the SCP-protected trail and detector |
+| Deploy workflow | `.github/workflows/deploy.yml` | Disabled in GitHub 2026-11-30; its OIDC role no longer exists |
 | Promoted model | W&B `toxic-clf` at `production` | Public, verified logged out |
 | Submission manifest | `docs/submission-manifest.yml` | Four deliverables verified logged out |
 | Rubric self-grade | `docs/rubric-conformance.md` | All PASS except 1.3 PARTIAL |
