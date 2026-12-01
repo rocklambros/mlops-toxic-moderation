@@ -44,6 +44,16 @@ rebuilt, write the dump to the state bucket or drop the prerequisite from `aws-d
 The addresses the README published went back to the AWS pool. The README keeps them as text
 and no longer links to them, because AWS can hand them to someone else.
 
+**Dependency audit is red by decision.** From 2026-08-15 to 2026-11-30, `deps-audit`
+refused to run, because three `mcp` suppressions in `docs/security/pip-audit-ignores.md` had
+expired. Re-deciding them made it run again, and it reports about 75 fixable advisories that
+piled up in the meantime: pillow 12.3.0 (fixed in 13.0.0), filelock 3.32.2 (4.2.1), gitpython
+3.1.58 (3.2.0), urllib3 2.7.0 (2.8.0), pyjwt 2.13.0 (2.14.0), tornado 6.5.7 (6.6), certifi
+2026.7.22 (2026.10.18), pip 26.1.2 (26.2) and setuptools 83.0.0 (84.1.0). They are left
+unfixed because nobody deploys this repository any more. A rebuild starts by recompiling
+every lock with the `make *-lock` targets inside a linux/arm64 Python 3.11 container, because
+the locks record the hashes of aarch64 wheels and do not install from a Mac-compiled lock.
+
 ## Rebuild
 
 Everything needed is outside AWS: the code and Terraform here, the model in the W&B registry
