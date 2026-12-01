@@ -7,16 +7,26 @@ interface, a monitoring dashboard on its own server, and a CI gate that blocks m
 Six labels, scored independently: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult`,
 `identity_hate`. Trained on the Jigsaw English toxic-comment corpus.
 
-## Open the running system
+## Status: retired
 
-All three services are deployed on separate EC2 instances and are answering now. Click any
-of them. Nothing needs to be installed, and no credential is required.
+This system was graded live and is now shut down. The AWS stack was destroyed on
+2026-11-30, after course grades were posted, and its account is being closed.
 
-| Open this | What it is |
+The three Elastic IP addresses the stack published (`34.210.186.130`, `52.43.232.239` and
+`44.239.182.162`) went back to the AWS address pool when it was destroyed. AWS can assign
+them to an unrelated customer at any time, so this README keeps them only as a record of
+what was graded and no longer links to them. Do not send requests to them.
+
+Everything needed to rebuild the system is still here: the code, the Terraform, the account
+bootstrap, the deploy workflow (disabled), the model in the W&B registry, and the evidence
+pack. [`docs/HANDOFF.md`](docs/HANDOFF.md) records what was retired and how to stand it up
+again.
+
+| Service, as graded | Address while live |
 |---|---|
-| **<http://34.210.186.130:8501>** | **Start here.** Type a comment, get the moderation decision and all six calibrated probabilities |
-| **<http://52.43.232.239:8502>** | Monitoring dashboard: prediction latency over time, predicted-class distribution against the training baseline, live accuracy from human review |
-| **<http://44.239.182.162:8000/health>** | Backend readiness, model version, and database status, as JSON |
+| Moderation UI | `34.210.186.130:8501` |
+| Monitoring dashboard | `52.43.232.239:8502` |
+| Backend health | `44.239.182.162:8000/health` |
 
 Two more surfaces, both public and both rendering without an account:
 
@@ -74,7 +84,7 @@ computed from, so a port anyone can reach is a graded metric anyone can write. T
 stand in for access.
 
 **The workflow itself is on the public dashboard.** Section 4 of
-[the monitoring dashboard](http://52.43.232.239:8502) shows the sampling design — flagged
+the monitoring dashboard shows the sampling design — flagged
 items, a random audit sample, and user referrals — and per-label agreement between the
 reviewer and the model. Those are the questions the console exists to answer, and they carry
 no comment text, which is why they can be published.
@@ -95,10 +105,10 @@ Every requirement, and the fastest way to confirm it.
 | Requirement | Confirm it here |
 |---|---|
 | **1. Experiment tracking and model registry** | The [W&B report](https://wandb.ai/rockcyber/mlops-toxic-moderation/reports/Toxic-comment-moderation---experiment-tracking--VmlldzoxNzY5OTgyOQ==) lists every run with its git SHA, hyperparameters, metrics and data version. The [registry](https://wandb.ai/rockcyber/mlops-toxic-moderation/artifacts/model/toxic-clf/v1) shows `toxic-clf` v1 carrying the `production` alias |
-| **2. ML model backend, FastAPI** | <http://44.239.182.162:8000/health> answers with no credential. <http://44.239.182.162:8000/docs> is the OpenAPI schema. The `curl` examples below exercise `/predict` |
+| **2. ML model backend, FastAPI** | `http://44.239.182.162:8000/health` answered with no credential while live, and `/docs` served the OpenAPI schema. The `curl` examples below exercise `/predict` |
 | **3. Persistent data store** | AWS RDS PostgreSQL. Every prediction, its six probabilities, its decision and its latency are written on the request path. The dashboard renders entirely from it |
-| **4. Frontend interface** | <http://34.210.186.130:8501> — submit a comment, read the decision. It calls the backend over HTTP; it does not load the model itself |
-| **5. Model monitoring dashboard** | <http://52.43.232.239:8502> — on its own EC2 instance, reading the database rather than any file exchange |
+| **4. Frontend interface** | `http://34.210.186.130:8501` while live — submit a comment, read the decision. It calls the backend over HTTP; it does not load the model itself |
+| **5. Model monitoring dashboard** | `http://52.43.232.239:8502` while live — on its own EC2 instance, reading the database rather than any file exchange |
 | **6. CI/CD pipeline** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `ruff` and the full `pytest` suite on every pull request. [`docs/evidence/ci-gate.md`](docs/evidence/ci-gate.md) records a pull request being refused for failing checks, through the API and the CLI |
 | Clause-by-clause self-grade | [`docs/rubric-conformance.md`](docs/rubric-conformance.md) maps each numbered clause to its evidence, including the one clause marked PARTIAL and why |
 | Model documentation | [`MODEL_CARD.md`](MODEL_CARD.md) — metrics with confidence intervals, fairness slices across 54 identity groups, known limitations |
@@ -110,16 +120,17 @@ submission rather than being published in this repository.
 
 ### Every address, in one place
 
-Each of these was verified returning HTTP 200 **logged out**, from a session holding no
-cookie for GitHub, W&B or AWS. Nothing here asks for a credential.
+Each of these was verified returning HTTP 200 **logged out** on 2026-08-10, from a session
+holding no cookie for GitHub, W&B or AWS. The three AWS addresses were released on
+2026-11-30 and are kept as text only. The GitHub and W&B links still work.
 
 | | |
 |---|---|
 | Repository | <https://github.com/rocklambros/mlops-toxic-moderation> |
-| Moderation UI | <http://34.210.186.130:8501> |
-| Monitoring dashboard | <http://52.43.232.239:8502> |
-| API documentation | <http://44.239.182.162:8000/docs> |
-| API health | <http://44.239.182.162:8000/health> |
+| Moderation UI | `http://34.210.186.130:8501` |
+| Monitoring dashboard | `http://52.43.232.239:8502` |
+| API documentation | `http://44.239.182.162:8000/docs` |
+| API health | `http://44.239.182.162:8000/health` |
 | Experiment tracking | [W&B report](https://wandb.ai/rockcyber/mlops-toxic-moderation/reports/Toxic-comment-moderation---experiment-tracking--VmlldzoxNzY5OTgyOQ==) |
 | Model registry | [`toxic-clf` v1, `production`](https://wandb.ai/rockcyber/mlops-toxic-moderation/artifacts/model/toxic-clf/v1) |
 | Screenshots | [`docs/evidence/screenshots/`](docs/evidence/screenshots) |
@@ -172,12 +183,12 @@ measurement exists.
 
 ## What runs where
 
-| Instance | Class | Component | Port | Reachable at |
+| Instance | Class | Component | Port | Address while live |
 |---|---|---|---|---|
-| EC2 #1 | `t4g.medium` | FastAPI backend, `/predict` and `/health` | 8000 | <http://44.239.182.162:8000> |
-| EC2 #2 | `t4g.small` | Streamlit user interface | 8501 | <http://34.210.186.130:8501> |
+| EC2 #1 | `t4g.medium` | FastAPI backend, `/predict` and `/health` | 8000 | `http://44.239.182.162:8000` |
+| EC2 #2 | `t4g.small` | Streamlit user interface | 8501 | `http://34.210.186.130:8501` |
 | EC2 #2 | `t4g.small` | Reviewer console | 8503 | operator only, over SSM |
-| EC2 #3 | `t4g.medium` | Monitoring dashboard | 8502 | <http://52.43.232.239:8502> |
+| EC2 #3 | `t4g.medium` | Monitoring dashboard | 8502 | `http://52.43.232.239:8502` |
 | RDS | `db.t4g.micro` | PostgreSQL 16, private subnets | 5432 | no internet path |
 
 There is no SSH. Port 22 is closed on every security group, no key pair exists, and the
@@ -232,10 +243,13 @@ Thresholds, the block margin, and the measured effect of each on the flag rate a
 
 ## Example requests
 
+These examples target your own deployment. Set `BACKEND_HOST` to its backend address first,
+because the graded stack is retired.
+
 `/health` needs no credential:
 
 ```bash
-curl -sS "http://44.239.182.162:8000/health"
+curl -sS "http://$BACKEND_HOST:8000/health"
 ```
 
 ```json
@@ -254,12 +268,12 @@ artifact digest.
 
 `/predict` takes one comment and returns a calibrated probability and a flag for each of the
 six labels, plus a moderation decision. Set `DEMO_API_KEY` to the key supplied with the
-submission first. The responses below are real, captured from the running service.
+submission first. The responses below are real, captured from the graded service before it was retired.
 
 **A comment that is allowed:**
 
 ```bash
-curl -X POST "http://44.239.182.162:8000/predict" \
+curl -X POST "http://$BACKEND_HOST:8000/predict" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $DEMO_API_KEY" \
   -d '{"text": "thanks for the thoughtful edit, this reads much better now"}'
@@ -286,7 +300,7 @@ curl -X POST "http://44.239.182.162:8000/predict" \
 **A comment that is flagged and enqueued for human review:**
 
 ```bash
-curl -X POST "http://44.239.182.162:8000/predict" \
+curl -X POST "http://$BACKEND_HOST:8000/predict" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $DEMO_API_KEY" \
   -d '{"text": "you are an absolute clueless idiot and everyone knows it"}'
@@ -323,19 +337,19 @@ source address sits behind it.
 
 ```bash
 # no key
-curl -i -X POST "http://44.239.182.162:8000/predict" \
+curl -i -X POST "http://$BACKEND_HOST:8000/predict" \
   -H "Content-Type: application/json" -d '{"text": "hello"}'
 # HTTP/1.1 401 Unauthorized
 
 # empty text
-curl -i -X POST "http://44.239.182.162:8000/predict" \
+curl -i -X POST "http://$BACKEND_HOST:8000/predict" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $DEMO_API_KEY" -d '{"text": ""}'
 # HTTP/1.1 422 Unprocessable Entity
 ```
 
-**Through the user interface instead.** Open <http://34.210.186.130:8501>, paste a comment,
-press **Check comment**. The decision and the six per-label probabilities render, and an
+**Through the user interface instead.** On a running deployment, open the UI on port 8501,
+paste a comment, press **Check comment**. The decision and the six per-label probabilities render, and an
 agree/disagree control writes a feedback row that the dashboard's live-accuracy panel reads.
 
 ## Setup

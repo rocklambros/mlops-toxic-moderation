@@ -40,39 +40,43 @@ def test_readme_shows_a_health_example():
     assert re.search(r"curl\s+(-\S+\s+)*\S*/health", _text())
 
 
-def test_the_readme_publishes_the_three_live_addresses():
-    """CHANGED FROM 'availability window', deliberately.
+RELEASED_ADDRESSES = ("44.239.182.162", "34.210.186.130", "52.43.232.239")
 
-    The earlier test required the README to name a window during which the live URL would
-    answer, because the stack was expected to be stopped between sessions. It is not: the
-    service runs continuously, so there is no window to state and a date in this file would
-    only invite the reader to wonder what happens after it.
 
-    What replaces it is the stronger property. A reader cannot assess a deployed system they
-    cannot reach, and for most of this project's life the addresses appeared in the README
-    only as `<eip-1>` placeholders. This asserts all three resolvable addresses are present,
-    each with its port, so the front door is a door.
+def test_the_released_addresses_are_not_clickable():
+    """CHANGED FROM 'publishes the three live addresses', on 2026-11-30, deliberately.
+
+    That test held the README to the property that mattered while the stack ran: a reader
+    cannot assess a system they cannot reach. The stack was destroyed after grading and its
+    Elastic IPs went back to the AWS pool, where they can be reassigned to an unrelated
+    customer. A link to one now sends a reader, and a copied curl, to a stranger's host.
+
+    So the property inverts. The addresses may stay as a record of what was graded, but
+    never as an autolink, a markdown link, or the target of an example command.
     """
     body = _text()
-    for address, port in (
-        ("44.239.182.162", "8000"),
-        ("34.210.186.130", "8501"),
-        ("52.43.232.239", "8502"),
-    ):
-        assert f"{address}:{port}" in body, f"the README does not publish {address}:{port}"
-    assert "<eip-" not in body, "a placeholder address survived; the reader cannot click it"
+    for address in RELEASED_ADDRESSES:
+        assert not re.search(rf"<http://{re.escape(address)}", body), f"{address} is an autolink"
+        assert not re.search(rf"\]\(http://{re.escape(address)}", body), f"{address} is a link"
+        assert not re.search(rf"curl[^\n]*{re.escape(address)}", body), (
+            f"an example command still targets the released address {address}"
+        )
 
 
-def test_the_readme_does_not_advertise_an_end_to_the_service():
-    """A reader deciding whether to open a URL should not first read that it will be gone.
+def test_the_readme_says_the_service_is_retired():
+    """CHANGED FROM 'does not advertise an end to the service', on 2026-11-30.
 
-    The README twice told its own reader the stack would be destroyed on a fixed date, which
-    is an instruction to skip every live check in the document. Availability is now a
-    property of the running system rather than a promise with an expiry.
+    That test stopped the README promising an expiry the running system did not have. The
+    expiry has now happened, and a README that kept describing a live service would send the
+    reader to check every dead endpoint before learning why none answers. The notice comes
+    first, with the date.
     """
-    body = _text().lower()
-    for phrase in ("is destroyed", "will be destroyed", "availability window", "grading window"):
-        assert phrase not in body, f"the README still advertises an end to the service: {phrase!r}"
+    body = _text()
+    sections = _sections()
+    assert sections and sections[0].lower().startswith("status: retired"), (
+        "the first section must say the system is retired"
+    )
+    assert "2026-11-30" in body.split("## ", 2)[1], "the retirement notice carries no date"
 
 
 def test_readme_documents_the_three_instance_topology():

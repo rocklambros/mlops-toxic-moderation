@@ -89,3 +89,13 @@ that, and is not a data-deletion step.
 
 Closing also does not destroy the stack. `make aws-down` does that, and it dumps the
 database to S3 first.
+
+## How it actually closed, 2026-11-30
+
+Not by `scripts/close_demo.sh`. The window stayed open past the 2026-09-15 backstop because
+grading had not finished, and both tripwires were red for that whole period, which is what
+they were for. Once grades were posted the stack was destroyed outright, which closes all
+three deferred controls more completely than the script would have: no listener remains to
+close, and the two secrets were deleted along with every service that accepted them rather
+than rotated. `docs/submission-manifest.yml` records each control with that evidence, and
+`infra/terraform/demo.auto.tfvars` is deleted, so the tripwire now asserts the closed side.
